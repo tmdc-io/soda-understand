@@ -77,7 +77,7 @@ class SqlDialect:
             return self.get_contract_type_dict()[DBDataType.TEXT] + f"({length})"  # e.g. VARCHAR(255)
         else:
             # if db engine doesn't support varchar length, probably no need to override this method
-            return self.get_contract_type_dict()[DBDataType.TEXT]  # e.g. VARCHAR
+            return self.get_sql_type_dict()[DBDataType.TEXT]  # e.g. VARCHAR
 
     def get_sql_type_dict(self) -> dict[str, str]:
         """Data type that is used in the create table statement.
@@ -217,15 +217,25 @@ class SqlDialect:
         return create_table_sql
 
     def _build_create_table_column(self, create_table_column: CREATE_TABLE_COLUMN) -> str:
-        column_name_quoted: str = self.quote_default(create_table_column.name)
+        column_name_quoted: str = self._quote_column_for_create_table(create_table_column.name)
         column_type_sql: str = self._build_create_table_column_type(create_table_column)
 
-        is_nullable_sql: str = " NOT NULL" if create_table_column.nullable is False else ""
+        is_nullable_sql: str = (
+            " NOT NULL" if (create_table_column.nullable is False and self._is_not_null_ddl_supported()) else ""
+        )
         default_sql: str = (
             f" DEFAULT {self.literal(create_table_column.default)}" if create_table_column.default else ""
         )
 
         return f"\t{column_name_quoted} {column_type_sql}{is_nullable_sql}{default_sql}"
+
+    def _quote_column_for_create_table(self, column_name: str) -> str:
+        return self.quote_default(
+            column_name
+        )  # Some data sources (e.g. Athena) require a different quoting for the create table statement.
+
+    def _is_not_null_ddl_supported(self) -> bool:
+        return True
 
     def _build_create_table_column_type(self, create_table_column: CREATE_TABLE_COLUMN) -> str:
         if isinstance(create_table_column.type, DBDataType):
@@ -786,3 +796,6 @@ class SqlDialect:
 
     def supports_case_sensitive_column_names(self) -> bool:
         return True
+
+    def is_quoted(self, identifier: str) -> bool:
+        return identifier.startswith(self.DEFAULT_QUOTE_CHAR) and identifier.endswith(self.DEFAULT_QUOTE_CHAR)
