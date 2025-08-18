@@ -119,3 +119,6 @@ class SqlServerSqlDialect(SqlDialect):
             DBDataType.TIMESTAMP_TZ: "datetimeoffset",
             DBDataType.BOOLEAN: "bit",
         }
+
+    def is_quoted(self, identifier: str) -> bool:
+        return identifier.startswith("[") and identifier.endswith("]")
