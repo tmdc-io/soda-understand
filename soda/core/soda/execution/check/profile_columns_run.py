@@ -11,6 +11,8 @@ from soda.profiling.profile_columns_result import (
 )
 from soda.profiling.text_column_profiler import TextColumnProfiler
 
+from soda.profiling.table_profiler import TableProfiler
+
 if TYPE_CHECKING:
     from soda.execution.data_source_scan import DataSourceScan
     from soda.sodacl.data_source_check_cfg import ProfileColumnsCfg
@@ -38,9 +40,20 @@ class ProfileColumnsRun:
         self.logs.info("Profiling columns for the following tables:")
         for table_name, columns_metadata in profile_result_column_tables.items():
             row_count = self.data_source.get_table_row_count(table_name)
+
+            table_profiler = TableProfiler(
+                data_source_scan=self.data_source_scan,
+                table_name=table_name,
+                column_names=list(dict(columns_metadata).keys()),
+            )
+
             result_table = ProfileColumnsResultTable(
                 table_name=table_name, data_source=self.data_source.data_source_name, row_count=row_count
             )
+
+            result_table_profile = table_profiler.profile()
+            result_table.set_table_profile(result_table_profile)
+
             self.logs.info(f"  - {table_name}")
             for column_name, column_data_type in columns_metadata.items():
                 profiling_column_type = "unknown type"
@@ -67,6 +80,7 @@ class ProfileColumnsRun:
                         )
                         result_column: ProfileColumnsResultColumn = text_column_profiler.profile()
                         result_table.append_column(result_column)
+                    # Todo: add Date type profiling
                     else:
                         self.logs.warning(
                             f"Column '{table_name}.{column_name}' was not profiled because column data "

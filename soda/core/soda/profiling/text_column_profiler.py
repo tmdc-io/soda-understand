@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from soda.execution.query.query import Query
+from soda.analyzer.column_analyzer import ColumnAnalyzer
+from soda.analyzer.json_analysis_builder import CustomJsonAnalysisBuilder
 from soda.profiling.profile_columns_result import ProfileColumnsResultColumn
 
 if TYPE_CHECKING:
@@ -37,6 +39,8 @@ class TextColumnProfiler:
         # pure text aggregates
         self._set_result_column_text_aggregation_attributes()
 
+        self._set_result_column_text_labels()
+
         return self.result_column
 
     def _set_result_column_value_frequency_attribute(self) -> None:
@@ -56,6 +60,33 @@ class TextColumnProfiler:
             self.logs.warning(
                 f"Database returned no results for textual aggregates in {self.table_name}, column: {self.column_name}"
             )
+
+    def _set_result_column_text_labels(self) -> None:
+        sample_rows = self._compute_column_sample_values()
+        if len(sample_rows) > 0:
+            sample_data = {self.column_name: [row[0] for row in sample_rows]}
+            analyzer = ColumnAnalyzer.get_analyzer()
+            results = CustomJsonAnalysisBuilder(analyzer=analyzer).generate_analysis(sample_data)
+            results = {entry['type']: entry['score'] for entry in results
+                      if entry and 'type' in entry and 'score' in entry}
+            self.result_column.set_labels(results)
+        else:
+            self.logs.warning(
+                f"Unable to analyze text for {self.table_name}, "
+                f"column: {self.column_name} due to lack of sample values."
+            )
+
+    def _compute_column_sample_values(self) -> list[tuple] | None:
+        # SQL query to fetch sample values
+        sample_values_sql = self.data_source.profiling_sql_column_sample_values_query(self.table_name, self.column_name)
+        sample_values_query = Query(
+            data_source_scan=self.data_source_scan,
+            unqualified_query_name=f"profiling-{self.table_name}-{self.column_name}-sample-values",
+            sql=sample_values_sql,
+        )
+        sample_values_query.execute()
+        sample_rows = sample_values_query.rows
+        return sample_rows
 
     def _compute_value_frequency(self) -> list[tuple] | None:
         # frequent values for text column

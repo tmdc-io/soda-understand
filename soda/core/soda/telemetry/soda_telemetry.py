@@ -55,7 +55,9 @@ class SodaTelemetry:
         else:
             SodaTelemetry.__instance = self
 
-        self.__send = self.soda_config.send_anonymous_usage_stats or test_mode
+        # TELEMETRY HARDCODED AS DISABLED - Never sends data except in test mode
+        # OLD: self.__send = self.soda_config.send_anonymous_usage_stats or test_mode
+        self.__send = False or test_mode
 
         if self.__send:
             logger.info("Setting up usage telemetry.")

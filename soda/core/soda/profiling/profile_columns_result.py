@@ -26,6 +26,7 @@ class ProfileColumnsResultColumn:
         self.average_length: float | None = None
         self.min_length: float | None = None
         self.max_length: float | None = None
+        self.column_labels: dict | None = None
 
     def set_min_max_metrics(self, value_frequencies: list[tuple]) -> None:
         self.mins = [self.unify_type(row[2]) for row in value_frequencies if row[0] == "mins"]
@@ -48,6 +49,9 @@ class ProfileColumnsResultColumn:
 
     def set_histogram(self, histogram_values: dict[str, list]) -> None:
         self.histogram = histogram_values
+
+    def set_labels(self, labels: dict) -> None:
+        self.column_labels = labels
 
     def set_text_aggregation_metrics(self, aggregated_metrics: list[tuple]) -> None:
         self.distinct_values = self.cast_int_dtype_handle_none(aggregated_metrics[0][0])
@@ -100,6 +104,7 @@ class ProfileColumnsResultColumn:
                 "avg_length": self.average_length,
                 "min_length": self.min_length,
                 "max_length": self.max_length,
+                "column_labels": self.column_labels,
             },
         }
         return cloud_dict
@@ -123,8 +128,59 @@ class ProfileColumnsResultColumn:
                 "avg_length": self.average_length,
                 "min_length": self.min_length,
                 "max_length": self.max_length,
+                "column_labels": self.column_labels,
             },
         }
+
+class ProfileTableResult:
+
+    def __init__(self, table_name: str) -> None:
+        self.table_name = table_name
+        self.table_labels: dict | None = None
+
+    def set_table_labels(self, labels: dict) -> None:
+        self.table_labels = labels
+
+    def get_dict(self) -> dict:
+        # Convert LabelScore objects to dictionaries
+        table_labels_dict = {}
+        if self.table_labels:
+            for key, label_score in self.table_labels.items():
+                if hasattr(label_score, 'score') and hasattr(label_score, 'columns'):
+                    # This is a LabelScore object, convert it to a dict
+                    table_labels_dict[key] = {
+                        'score': label_score.score,
+                        'columns': label_score.columns
+                    }
+                else:
+                    # Not a LabelScore object, keep as is
+                    table_labels_dict[key] = label_score
+
+        return {
+            "tableName": self.table_name,
+            "tableLabels": table_labels_dict,
+        }
+
+    def get_cloud_dict(self) -> dict:
+        # Convert LabelScore objects to dictionaries
+        table_labels_dict = {}
+        if self.table_labels:
+            for key, label_score in self.table_labels.items():
+                if hasattr(label_score, 'score') and hasattr(label_score, 'columns'):
+                    # This is a LabelScore object, convert it to a dict
+                    table_labels_dict[key] = {
+                        'score': label_score.score,
+                        'columns': label_score.columns
+                    }
+                else:
+                    # Not a LabelScore object, keep as is
+                    table_labels_dict[key] = label_score
+
+        cloud_dict = {
+            "tableName": self.table_name,
+            "tableLabels": table_labels_dict,
+        }
+        return cloud_dict
 
 
 class ProfileColumnsResultTable:
@@ -133,9 +189,13 @@ class ProfileColumnsResultTable:
         self.data_source: str = data_source
         self.row_count: int | None = row_count
         self.result_columns: list[ProfileColumnsResultColumn] = []
+        self.result_profile_table: ProfileTableResult | None = None
 
     def append_column(self, column: ProfileColumnsResultColumn) -> None:
         self.result_columns.append(column)
+
+    def set_table_profile(self, table_profile: ProfileTableResult | None) -> None:
+        self.result_profile_table = table_profile
 
     def get_cloud_dict(self) -> dict:
         cloud_dict = {
@@ -143,6 +203,7 @@ class ProfileColumnsResultTable:
             "dataSource": self.data_source,
             "rowCount": self.row_count,
             "columnProfiles": [result_column.get_cloud_dict() for result_column in self.result_columns],
+            "tableProfile": self.result_profile_table.get_cloud_dict() if self.result_profile_table else None,
         }
         return cloud_dict
 
@@ -152,6 +213,7 @@ class ProfileColumnsResultTable:
             "dataSource": self.data_source,
             "rowCount": self.row_count,
             "columnProfiles": [result_column.get_dict() for result_column in self.result_columns],
+            "tableProfile": self.result_profile_table.get_cloud_dict() if self.result_profile_table else None,
         }
 
 

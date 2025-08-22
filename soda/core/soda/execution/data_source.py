@@ -945,6 +945,28 @@ class DataSource:
             """
         )
 
+    def profiling_sql_column_sample_values_query(self, table_name: str, column_name: str) -> str:
+        column_name = self.quote_column(column_name)
+        qualified_table_name = self.qualified_table_name(table_name)
+        return dedent(
+            f"""
+            SELECT distinct {column_name}
+            FROM {qualified_table_name}
+            WHERE {column_name} IS NOT NULL
+            LIMIT 100
+            """
+        )
+
+    def profiling_sql_table_sample_values_query(self, table_name: str, column_names: str) -> str:
+        qualified_table_name = self.qualified_table_name(table_name)
+        return dedent(
+            f"""
+            SELECT distinct {column_names}
+            FROM {qualified_table_name}
+            LIMIT 100
+            """
+        )
+
     def profiling_sql_aggregates_text(self, table_name: str, column_name: str) -> str:
         column_name = self.quote_column(column_name)
         qualified_table_name = self.qualified_table_name(table_name)

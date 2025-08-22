@@ -13,7 +13,9 @@ yaml = YAML()
 class ConfigHelper:
     """Helper class for handling global Soda config."""
 
-    DEFAULT_CONFIG = {"send_anonymous_usage_stats": True, "user_cookie_id": str(uuid.uuid4())}
+    # TELEMETRY DISABLED BY DEFAULT - Modified to disable anonymous usage statistics collection
+    # OLD: DEFAULT_CONFIG = {"send_anonymous_usage_stats": True, "user_cookie_id": str(uuid.uuid4())}
+    DEFAULT_CONFIG = {"send_anonymous_usage_stats": False, "user_cookie_id": str(uuid.uuid4())}
     # The possible load paths for the config file - /tmp in the worst case.
     LOAD_PATHS = ["~/.soda/config.yml", ".soda/config.yml", "/tmp/.soda/config.yml"]
     __instance = None
@@ -115,4 +117,6 @@ class ConfigHelper:
 
     @property
     def send_anonymous_usage_stats(self) -> bool:
-        return self.config.get("send_anonymous_usage_stats", True)
+        # TELEMETRY HARDCODED AS DISABLED - Always returns False regardless of config file
+        # OLD: return self.config.get("send_anonymous_usage_stats", False)
+        return False
